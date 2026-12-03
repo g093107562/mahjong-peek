@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>搓麻將瞇牌 — 四張聽牌五張胡互動活動原型</title>
+  <style>
+    :root {
+      --felt-dark: #072b1f;
+      --felt-mid: #0c4432;
+      --felt-light: #135e46;
+      --gold: #f6c959;
+      --gold-soft: #fde68a;
+      --ivory: #fbf8ef;
+      --tile-edge: #d8cdb8;
+      --tile-back: #15805d;
+      --text-light: #f8fafc;
+      --text-muted: #cbd5e1;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: radial-gradient(circle at 50% 35%, var(--felt-light) 0%, var(--felt-mid) 45%, var(--felt-dark) 100%);
+      color: var(--text-light);
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    .app {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 14px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #fde047, #d97706);
+      color: #451a03;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 20px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-title h1 {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--gold-soft);
+      letter-spacing: 0.5px;
+    }
+
+    .brand-title p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid rgba(246, 201, 89, 0.4);
+      background: rgba(0, 0, 0, 0.32);
+      color: var(--text-light);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.2s ease;
+    }
+
+    .pill-btn:hover {
+      background: rgba(246, 201, 89, 0.18);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.96);
+    }
+
+    .pill-btn.active {
+      background: var(--gold);
+      color: #3f2300;
+      border-color: var(--gold);
+    }
+
+    /* Wallet & Multiplier Bar */
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 10px;
+    }
+
+    .glass-card {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(246, 201, 89, 0.24);
+      border-radius: 16px;
+      padding: 12px 14px;
+      backdrop-filter: blur(8px);
+    }
+
+    .wallet-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .wallet-amount {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--gold);
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .bet-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bet-chips span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .chip-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .chip-btn.active {
+      background: var(--gold);
+      color: #3f2300;
+      border-color: var(--gold);
+    }
+
+    .payout-table {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px 10px;
+      font-size: 12px;
+    }
+
+    .payout-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2px 0;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.1);
+    }
+
+    .payout-item strong {
+      color: var(--gold-soft);
+    }
+
+    /* Hand Area (4 tiles) */
+    .hand-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--gold-soft);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hand-tiles {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mahjong-tile {
+      width: 66px;
+      height: 92px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #ffffff 0%, var(--ivory) 85%, #efe6d5 100%);
+      border: 1.5px solid #e5dcc8;
+      box-shadow:
+        0 6px 0 var(--tile-edge),
+        0 9px 16px rgba(0, 0, 0, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      transition: transform 0.2s ease;
+    }
+
+    .mahjong-tile.win-glow {
+      box-shadow:
+        0 6px 0 #d97706,
+        0 0 24px rgba(250, 204, 21, 0.85);
+      transform: translateY(-4px);
+    }
+
+    .waiting-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(0, 0, 0, 0.22);
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+
+    .wait-badge {
+      background: rgba(246, 201, 89, 0.2);
+      border: 1px solid rgba(246, 201, 89, 0.5);
+      color: var(--gold-soft);
+      border-radius: 8px;
+      padding: 2px 8px;
+      font-weight: 700;
+    }
+
+    /* Peek / Rubbing Stage (5th tile) */
+    .peek-stage {
+      flex: 1;
+      min-height: 270px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      position: relative;
+      padding: 16px;
+      border-radius: 22px;
+      border: 2px solid rgba(246, 201, 89, 0.28);
+      background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.24));
+    }
+
+    .peek-hint {
+      font-size: 13px;
+      color: var(--gold-soft);
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .peek-wrapper {
+      width: 148px;
+      height: 206px;
+      position: relative;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .peek-wrapper:active {
+      cursor: grabbing;
+    }
+
+    /* Revealed 5th tile underneath */
+    .fifth-tile-face {
+      width: 100%;
+      height: 100%;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #ffffff 0%, var(--ivory) 88%, #eae0cc 100%);
+      border: 2px solid #dfd4be;
+      box-shadow:
+        0 10px 0 var(--tile-edge),
+        0 18px 34px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Rubbing Tile Cover (Back of Mahjong Tile) */
+    .tile-cover {
+      position: absolute;
+      inset: 0;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #1b9a6f 0%, #0f6246 65%, #0a4934 100%);
+      border: 3px solid #d1fae5;
+      box-shadow:
+        0 10px 0 #083b2a,
+        0 16px 28px rgba(0, 0, 0, 0.5),
+        inset 0 0 0 6px rgba(255, 255, 255, 0.14);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: rgba(255, 255, 255, 0.88);
+      transform-origin: center bottom;
+      transition: transform 0.06s linear, opacity 0.25s ease;
+      will-change: transform, opacity;
+    }
+
+    .tile-cover.revealed {
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-90px) rotate(-14deg) scale(0.92);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+
+    .tile-cover-pattern {
+      width: 82px;
+      height: 120px;
+      border: 2px dashed rgba(253, 230, 138, 0.45);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--gold-soft);
+    }
+
+    .tile-cover-arrow {
+      font-size: 22px;
+      animation: floatArrow 1.4s ease-in-out infinite;
+    }
+
+    @keyframes floatArrow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .result-banner {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 8px 18px;
+      border-radius: 12px;
+      opacity: 0;
+      transform: scale(0.92);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .result-banner.show {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .result-banner.win {
+      background: linear-gradient(90deg, rgba(234, 179, 8, 0.28), rgba(249, 115, 22, 0.28));
+      border: 1.5px solid var(--gold);
+      color: #fef08a;
+      box-shadow: 0 0 20px rgba(250, 204, 21, 0.35);
+    }
+
+    .result-banner.lose {
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #e2e8f0;
+    }
+
+    .stage-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .primary-btn {
+      appearance: none;
+      border: none;
+      border-radius: 999px;
+      padding: 10px 22px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(180deg, #fde047, #eab308);
+      color: #422006;
+      box-shadow: 0 4px 0 #a16207, 0 8px 18px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .primary-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #a16207;
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 620px) {
+      .stats-row {
+        grid-template-columns: 1fr;
+      }
+      .mahjong-tile {
+        width: 58px;
+        height: 82px;
+      }
+      .peek-wrapper {
+        width: 132px;
+        height: 184px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fxCanvas"></canvas>
+
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">發</div>
+        <div class="brand-title">
+          <h1>好運搓麻將・四張聽牌五張胡</h1>
+          <p>按住牌背向上或向旁搓開，揭曉第 5 張牌倍數大獎</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="soundBtn" class="pill-btn" type="button" aria-pressed="false">🔇 開啟音效</button>
+        <button id="topUpBtn" class="pill-btn" type="button">💰 補充點數</button>
+      </div>
+    </header>
+
+    <section class="stats-row">
+      <div class="glass-card">
+        <div class="wallet-label">目前活動點數</div>
+        <div class="wallet-amount">
+          <span id="balanceText">10,000</span>
+          <span style="font-size:13px; color:#cbd5e1; font-weight:600;">PTS</span>
+        </div>
+        <div class="bet-chips" id="betChips">
+          <span>單局下注：</span>
+          <button type="button" class="chip-btn active" data-bet="100">100</button>
+          <button type="button" class="chip-btn" data-bet="500">500</button>
+          <button type="button" class="chip-btn" data-bet="1000">1,000</button>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="wallet-label">五張胡牌倍數表</div>
+        <div class="payout-table">
+          <div class="payout-item"><span>大三元對碰</span><strong>×10</strong></div>
+          <div class="payout-item"><span>清一色對對</span><strong>×8</strong></div>
+          <div class="payout-item"><span>清一色</span><strong>×5</strong></div>
+          <div class="payout-item"><span>碰碰胡</span><strong>×3</strong></div>
+          <div class="payout-item"><span>平胡（順+對）</span><strong>×2</strong></div>
+          <div class="payout-item"><span>已胡 / 總局</span><strong id="recordText">0 / 0</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="hand-section">
+      <div class="section-label">
+        <span>手底四張（已聽牌）</span>
+      </div>
+      <div class="hand-tiles" id="handTiles"></div>
+      <div class="waiting-bar" id="waitingBar">
+        <span>目前聽牌：</span>
+      </div>
+    </section>
+
+    <section class="peek-stage">
+      <div class="peek-hint" id="peekHint">👆 按住牌背向上拖曳搓牌，偷看角落花色！</div>
+
+      <div class="peek-wrapper" id="peekWrapper">
+        <div class="fifth-tile-face" id="fifthTileFace"></div>
+        <div class="tile-cover" id="tileCover">
+          <div class="tile-cover-pattern">
+            <span class="tile-cover-arrow">▲</span>
+            <span>按住搓牌</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="result-banner" id="resultBanner"></div>
+
+      <div class="stage-actions">
+        <button id="revealNowBtn" class="pill-btn" type="button">⚡ 直接開牌</button>
+        <button id="nextRoundBtn" class="primary-btn" type="button">🎲 再搓一局</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      // --- Tile Definitions ---
+      const SUIT_LABELS = { wan: '萬', tiao: '條', tong: '筒', zi: '字' };
+      const CN_NUMS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+      const ZI_NAMES = { 1: '中', 2: '發', 3: '白' };
+
+      function makeAllTiles() {
+        const list = [];
+        for (const suit of ['wan', 'tiao', 'tong']) {
+          for (let rank = 1; rank <= 9; rank++) {
+            list.push({ suit, rank, id: `${suit}-${rank}` });
+          }
+        }
+        for (let rank = 1; rank <= 3; rank++) {
+          list.push({ suit: 'zi', rank, id: `zi-${rank}` });
+        }
+        return list;
+      }
+
+      const ALL_UNIQUE_TILES = makeAllTiles();
+
+      function tileLabel(t) {
+        if (t.suit === 'zi') return ZI_NAMES[t.rank];
+        return `${CN_NUMS[t.rank]}${SUIT_LABELS[t.suit]}`;
+      }
+
+      function sortTiles(tiles) {
+        const order = { wan: 0, tiao: 1, tong: 2, zi: 3 };
+        return [...tiles].sort((a, b) => (order[a.suit] - order[b.suit]) || (a.rank - b.rank));
+      }
+
+      // Check 5-tile Hu: 1 pair + 1 meld (triplet or sequence)
+      function evaluateFiveTiles(tiles) {
+        if (tiles.length !== 5) return null;
+        const counts = new Map();
+        for (const t of tiles) {
+          counts.set(t.id, (counts.get(t.id) || 0) + 1);
+          if (counts.get(t.id) > 4) return null; // impossible in 1 deck
+        }
+
+        let best = null;
+
+        for (const [pairId, cnt] of counts.entries()) {
+          if (cnt < 2) continue;
+          const rem = [];
+          let skipped = 0;
+          for (const t of tiles) {
+            if (t.id === pairId && skipped < 2) {
+              skipped++;
+            } else {
+              rem.push(t);
+            }
+          }
+          const s = sortTiles(rem);
+          const isTriplet = s[0].id === s[1].id && s[1].id === s[2].id;
+          const isSeq =
+            s[0].suit !== 'zi' &&
+            s[0].suit === s[1].suit &&
+            s[1].suit === s[2].suit &&
+            s[0].rank + 1 === s[1].rank &&
+            s[1].rank + 1 === s[2].rank;
+
+          if (!isTriplet && !isSeq) continue;
+
+          const allSameSuit = tiles.every((t) => t.suit === tiles[0].suit);
+          const allZi = tiles.every((t) => t.suit === 'zi');
+
+          let name = '平胡';
+          let mult = 2;
+
+          if (allZi && isTriplet) {
+            name = '大三元對碰';
+            mult = 10;
+          } else if (allSameSuit && isTriplet && tiles[0].suit !== 'zi') {
+            name = '清一色對對胡';
+            mult = 8;
+          } else if (allSameSuit && tiles[0].suit !== 'zi') {
+            name = '清一色';
+            mult = 5;
+          } else if (isTriplet) {
+            name = '碰碰胡';
+            mult = 3;
+          }
+
+          if (!best || mult > best.mult) {
+            best = { name, mult };
+          }
+        }
+        return best;
+      }
+
+      function findWaitingTiles(hand4) {
+        const waits = [];
+        for (const candidate of ALL_UNIQUE_TILES) {
+          const used = hand4.filter((t) => t.id === candidate.id).length;
+          if (used >= 4) continue;
+          const res = evaluateFiveTiles([...hand4, candidate]);
+          if (res) {
+            waits.push({ tile: candidate, ...res });
+          }
+        }
+        return waits;
+      }
+
+      // Generate a guaranteed 4-tile waiting hand (聽牌)
+      function generateWaitingHand4() {
+        const templates = [
+          // 1. Sequence + 1 waiting pair / two-sided wait (345條 + 9萬 -> 聽 9萬, 25條等)
+          () => {
+            const suit = ['wan', 'tiao', 'tong'][Math.floor(Math.random() * 3)];
+            const start = 2 + Math.floor(Math.random() * 5); // 2..6
+            const pairSuit = ['wan', 'tiao', 'tong'][Math.floor(Math.random() * 3)];
+            const pairRank = 1 + Math.floor(Math.random() * 9);
+            return [
+              { suit, rank: start, id: `${suit}-${start}` },
+              { suit, rank: start + 1, id: `${suit}-${start + 1}` },
+              { suit, rank: start + 2, id: `${suit}-${start + 2}` },
+              { suit: pairSuit, rank: pairRank, id: `${pairSuit}-${pairRank}` }
+            ];
+          },
+          // 2. 清一色聽牌 (e.g. 2,3,4,4 萬 -> 聽 1,4,2,5 萬)
+          () => {
+            const suit = ['wan', 'tiao', 'tong'][Math.floor(Math.random() * 3)];
+            const base = 2 + Math.floor(Math.random() * 5);
+            return [
+              { suit, rank: base, id: `${suit}-${base}` },
+              { suit, rank: base + 1, id: `${suit}-${base + 1}` },
+              { suit, rank: base + 2, id: `${suit}-${base + 2}` },
+              { suit, rank: base + 1, id: `${suit}-${base + 1}` }
+            ];
+          },
+          // 3. 碰碰胡雙對聽牌 (e.g. 紅中x2 + 8筒x2 -> 聽 紅中 / 8筒)
+          () => {
+            const a = ALL_UNIQUE_TILES[Math.floor(Math.random() * ALL_UNIQUE_TILES.length)];
+            let b = ALL_UNIQUE_TILES[Math.floor(Math.random() * ALL_UNIQUE_TILES.length)];
+            while (b.id === a.id) {
+              b = ALL_UNIQUE_TILES[Math.floor(Math.random() * ALL_UNIQUE_TILES.length)];
+            }
+            return [a, a, b, b];
+          },
+          // 4. 大三元對碰聽牌 (中x2 + 發x2 -> 聽 中 / 發)
+          () => {
+            const z1 = 1 + Math.floor(Math.random() * 3);
+            let z2 = 1 + Math.floor(Math.random() * 3);
+            while (z2 === z1) z2 = 1 + Math.floor(Math.random() * 3);
+            const t1 = { suit: 'zi', rank: z1, id: `zi-${z1}` };
+            const t2 = { suit: 'zi', rank: z2, id: `zi-${z2}` };
+            return [t1, t1, t2, t2];
+          }
+        ];
+
+        const weights = [0.42, 0.28, 0.2, 0.1];
+        const r = Math.random();
+        let acc = 0;
+        let idx = 0;
+        for (let i = 0; i < weights.length; i++) {
+          acc += weights[i];
+          if (r <= acc) {
+            idx = i;
+            break;
+          }
+        }
+        const hand = sortTiles(templates[idx]());
+        return { hand, waits: findWaitingTiles(hand) };
+      }
+
+      // Draw crisp SVG Mahjong Tile face
+      function renderTileSVG(tile, large = false) {
+        const w = large ? 132 : 58;
+        const h = large ? 186 : 82;
+
+        if (tile.suit === 'zi') {
+          const colors = { 1: '#dc2626', 2: '#15803d', 3: '#1e3a8a' };
+          const text = ZI_NAMES[tile.rank];
+          if (tile.rank === 3) {
+            // 白板
+            return `<svg width="${w}" height="${h}" viewBox="0 0 100 140">
+              <rect x="14" y="14" width="72" height="112" rx="8" fill="none" stroke="#1e3a8a" stroke-width="5"/>
+              <rect x="22" y="22" width="56" height="96" rx="4" fill="none" stroke="#60a5fa" stroke-width="2"/>
+            </svg>`;
+          }
+          return `<svg width="${w}" height="${h}" viewBox="0 0 100 140">
+            <text x="50" y="92" text-anchor="middle" font-size="66" font-weight="900" fill="${colors[tile.rank]}" font-family="serif">${text}</text>
+          </svg>`;
+        }
+
+        if (tile.suit === 'wan') {
+          return `<svg width="${w}" height="${h}" viewBox="0 0 100 140">
+            <text x="50" y="58" text-anchor="middle" font-size="44" font-weight="900" fill="#1e293b" font-family="serif">${CN_NUMS[tile.rank]}</text>
+            <text x="50" y="114" text-anchor="middle" font-size="46" font-weight="900" fill="#dc2626" font-family="serif">萬</text>
+          </svg>`;
+        }
+
+        if (tile.suit === 'tong') {
+          const layouts = {
+            1: [[50, 70, 26, '#dc2626']],
+            2: [[50, 42, 16, '#15803d'], [50, 98, 16, '#1e3a8a']],
+            3: [[32, 36, 13, '#15803d'], [50, 70, 13, '#dc2626'], [68, 104, 13, '#1e3a8a']],
+            4: [[34, 42, 14, '#1e3a8a'], [66, 42, 14, '#15803d'], [34, 98, 14, '#15803d'], [66, 98, 14, '#1e3a8a']],
+            5: [[32, 36, 12, '#1e3a8a'], [68, 36, 12, '#15803d'], [50, 70, 12, '#dc2626'], [32, 104, 12, '#15803d'], [68, 104, 12, '#1e3a8a']],
+            6: [[34, 34, 12, '#15803d'], [66, 34, 12, '#15803d'], [34, 70, 12, '#dc2626'], [66, 70, 12, '#dc2626'], [34, 106, 12, '#dc2626'], [66, 106, 12, '#dc2626']],
+            7: [[30, 30, 10, '#15803d'], [50, 42, 10, '#15803d'], [70, 54, 10, '#15803d'], [34, 82, 11, '#dc2626'], [66, 82, 11, '#dc2626'], [34, 110, 11, '#dc2626'], [66, 110, 11, '#dc2626']],
+            8: [[34, 28, 10, '#1e3a8a'], [66, 28, 10, '#1e3a8a'], [34, 56, 10, '#1e3a8a'], [66, 56, 10, '#1e3a8a'], [34, 84, 10, '#1e3a8a'], [66, 84, 10, '#1e3a8a'], [34, 112, 10, '#1e3a8a'], [66, 112, 10, '#1e3a8a']],
+            9: [[28, 32, 10, '#15803d'], [50, 32, 10, '#15803d'], [72, 32, 10, '#15803d'], [28, 70, 10, '#dc2626'], [50, 70, 10, '#dc2626'], [72, 70, 10, '#dc2626'], [28, 108, 10, '#1e3a8a'], [50, 108, 10, '#1e3a8a'], [72, 108, 10, '#1e3a8a']]
+          };
+          const circles = layouts[tile.rank]
+            .map(([cx, cy, r, c]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="${r * 0.42}" fill="none" stroke="#fff" stroke-width="2"/>`)
+            .join('');
+          return `<svg width="${w}" height="${h}" viewBox="0 0 100 140">${circles}</svg>`;
+        }
+
+        // tiao (條子)
+        if (tile.rank === 1) {
+          return `<svg width="${w}" height="${h}" viewBox="0 0 100 140">
+            <text x="50" y="64" text-anchor="middle" font-size="38" font-weight="900" fill="#15803d" font-family="serif">一條</text>
+            <path d="M35 88 Q50 70 65 88 Q50 106 35 88 Z" fill="#16a34a"/>
+            <circle cx="50" cy="88" r="5" fill="#dc2626"/>
+          </svg>`;
+        }
+
+        const cols = tile.rank <= 4 ? 2 : 3;
+        const rows = Math.ceil(tile.rank / cols);
+        let sticks = '';
+        for (let i = 0; i < tile.rank; i++) {
+          const rIdx = Math.floor(i / cols);
+          const cIdx = i % cols;
+          const x = cols === 2 ? (cIdx === 0 ? 34 : 66) : (26 + cIdx * 24);
+          const y = 26 + rIdx * (90 / Math.max(1, rows));
+          const stickH = Math.min(28, 72 / rows);
+          const color = (i === 0 && tile.rank >= 5) ? '#dc2626' : '#15803d';
+          sticks += `<rect x="${x - 4}" y="${y}" width="8" height="${stickH}" rx="4" fill="${color}"/>`;
+        }
+        return `<svg width="${w}" height="${h}" viewBox="0 0 100 140">${sticks}</svg>`;
+      }
+
+      // --- Web Audio API Sound Engine ---
+      const sound = {
+        ctx: null,
+        enabled: false,
+        lastRubTime: 0,
+
+        init() {
+          if (this.ctx) return;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+        },
+
+        toggle(forceOn) {
+          const next = forceOn !== undefined ? forceOn : !this.enabled;
+          if (next) {
+            this.init();
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            this.enabled = true;
+            soundBtn.textContent = '🔊 音效開啟';
+            soundBtn.classList.add('active');
+            soundBtn.setAttribute('aria-pressed', 'true');
+          } else {
+            this.enabled = false;
+            soundBtn.textContent = '🔇 開啟音效';
+            soundBtn.classList.remove('active');
+            soundBtn.setAttribute('aria-pressed', 'false');
+          }
+        },
+
+        playRub() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          if (now - this.lastRubTime < 0.08) return;
+          this.lastRubTime = now;
+
+          const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.05, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
+
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 1800;
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          src.start(now);
+        },
+
+        playSnap() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(95, now + 0.07);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        },
+
+        playWin(mult) {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const notes = mult >= 5 ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, idx) => {
+            const t = now + idx * 0.075;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.16, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.46);
+          });
+        },
+
+        playLose() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(280, now);
+          osc.frequency.exponentialRampToValueAtTime(175, now + 0.24);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.26);
+        }
+      };
+
+      // --- Confetti Particle FX ---
+      const fxCanvas = document.getElementById('fxCanvas');
+      const fxCtx = fxCanvas.getContext('2d');
+      let particles = [];
+      let fxRunning = false;
+
+      function resizeFx() {
+        fxCanvas.width = window.innerWidth;
+        fxCanvas.height = window.innerHeight;
+      }
+
+      function burstConfetti() {
+        const colors = ['#facc15', '#fb923c', '#f472b6', '#4ade80', '#38bdf8', '#ffffff'];
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight * 0.55;
+        for (let i = 0; i < 65; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 4 + Math.random() * 9;
+          particles.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 4,
+            size: 5 + Math.random() * 6,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            alpha: 1,
+            rot: Math.random() * Math.PI
+          });
+        }
+        if (!fxRunning) {
+          fxRunning = true;
+          requestAnimationFrame(tickFx);
+        }
+      }
+
+      function tickFx() {
+        fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.25;
+          p.alpha -= 0.015;
+          p.rot += 0.1;
+          if (p.alpha <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          fxCtx.save();
+          fxCtx.globalAlpha = p.alpha;
+          fxCtx.translate(p.x, p.y);
+          fxCtx.rotate(p.rot);
+          fxCtx.fillStyle = p.color;
+          fxCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          fxCtx.restore();
+        }
+        if (particles.length > 0) {
+          requestAnimationFrame(tickFx);
+        } else {
+          fxRunning = false;
+        }
+      }
+
+      // --- Game State ---
+      let balance = 10000;
+      let currentBet = 100;
+      let totalRounds = 0;
+      let winRounds = 0;
+      let currentHand = [];
+      let currentWaits = [];
+      let fifthTile = null;
+      let roundRevealed = false;
+
+      // Dragging state
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      // DOM elements
+      const balanceText = document.getElementById('balanceText');
+      const recordText = document.getElementById('recordText');
+      const handTilesEl = document.getElementById('handTiles');
+      const waitingBarEl = document.getElementById('waitingBar');
+      const fifthTileFaceEl = document.getElementById('fifthTileFace');
+      const tileCoverEl = document.getElementById('tileCover');
+      const peekWrapperEl = document.getElementById('peekWrapper');
+      const peekHintEl = document.getElementById('peekHint');
+      const resultBannerEl = document.getElementById('resultBanner');
+      const soundBtn = document.getElementById('soundBtn');
+      const topUpBtn = document.getElementById('topUpBtn');
+      const revealNowBtn = document.getElementById('revealNowBtn');
+      const nextRoundBtn = document.getElementById('nextRoundBtn');
+      const betButtons = Array.from(document.querySelectorAll('#betChips .chip-btn'));
+
+      function updateStatsUI() {
+        balanceText.textContent = balance.toLocaleString('en-US');
+        recordText.textContent = `${winRounds} / ${totalRounds}`;
+      }
+
+      function pickFifthTile(hand, waits) {
+        // ~45% chance to draw a winning tile for an engaging demo experience
+        if (waits.length > 0 && Math.random() < 0.45) {
+          return waits[Math.floor(Math.random() * waits.length)].tile;
+        }
+        const waitIds = new Set(waits.map((w) => w.tile.id));
+        const nonWins = ALL_UNIQUE_TILES.filter((t) => !waitIds.has(t.id));
+        return nonWins[Math.floor(Math.random() * nonWins.length)];
+      }
+
+      function startNewRound() {
+        if (balance < currentBet) {
+          resultBannerEl.textContent = '點數不足！請點右上角「補充點數」繼續體驗';
+          resultBannerEl.className = 'result-banner show lose';
+          return;
+        }
+
+        balance -= currentBet;
+        roundRevealed = false;
+        dragging = false;
+        offsetX = 0;
+        offsetY = 0;
+
+        const { hand, waits } = generateWaitingHand4();
+        currentHand = hand;
+        currentWaits = waits;
+        fifthTile = pickFifthTile(hand, waits);
+
+        // Render 4 hand tiles
+        handTilesEl.innerHTML = '';
+        currentHand.forEach((t) => {
+          const div = document.createElement('div');
+          div.className = 'mahjong-tile';
+          div.innerHTML = renderTileSVG(t, false);
+          handTilesEl.appendChild(div);
+        });
+
+        // Render waiting hint badges
+        waitingBarEl.innerHTML = '<span>目前聽牌：</span>';
+        currentWaits.slice(0, 5).forEach((w) => {
+          const span = document.createElement('span');
+          span.className = 'wait-badge';
+          span.textContent = `${tileLabel(w.tile)} (×${w.mult})`;
+          waitingBarEl.appendChild(span);
+        });
+
+        // Render hidden 5th tile underneath
+        fifthTileFaceEl.innerHTML = renderTileSVG(fifthTile, true);
+
+        // Reset cover
+        tileCoverEl.classList.remove('revealed');
+        tileCoverEl.style.transform = 'translate(0px, 0px) rotate(0deg)';
+        peekHintEl.textContent = '👆 按住牌背向上拖曳搓牌，偷看角落花色！';
+        resultBannerEl.className = 'result-banner';
+        resultBannerEl.textContent = '';
+        revealNowBtn.disabled = false;
+
+        updateStatsUI();
+      }
+
+      function revealFifthTile() {
+        if (roundRevealed) return;
+        roundRevealed = true;
+        dragging = false;
+        tileCoverEl.style.transform = '';
+        tileCoverEl.classList.add('revealed');
+        revealNowBtn.disabled = true;
+        sound.playSnap();
+
+        totalRounds++;
+        const winRes = evaluateFiveTiles([...currentHand, fifthTile]);
+
+        if (winRes) {
+          winRounds++;
+          const payout = currentBet * winRes.mult;
+          balance += payout;
+          peekHintEl.textContent = `🎉 恭喜胡牌！抽中「${tileLabel(fifthTile)}」`;
+          resultBannerEl.textContent = `✨ ${winRes.name}！獎金 ×${winRes.mult}（+${payout.toLocaleString('en-US')} PTS）`;
+          resultBannerEl.className = 'result-banner show win';
+          Array.from(handTilesEl.children).forEach((el) => el.classList.add('win-glow'));
+          sound.playWin(winRes.mult);
+          burstConfetti();
+        } else {
+          peekHintEl.textContent = `抽中「${tileLabel(fifthTile)}」`;
+          resultBannerEl.textContent = '差一點點！這張沒胡，再搓一局試試手氣';
+          resultBannerEl.className = 'result-banner show lose';
+          sound.playLose();
+        }
+
+        updateStatsUI();
+      }
+
+      // --- Pointer Events for Tile Peeking ---
+      peekWrapperEl.addEventListener('pointerdown', (e) => {
+        if (roundRevealed) return;
+        if (!sound.enabled) sound.toggle(true);
+        dragging = true;
+        startX = e.clientX - offsetX;
+        startY = e.clientY - offsetY;
+        peekWrapperEl.setPointerCapture(e.pointerId);
+      });
+
+      peekWrapperEl.addEventListener('pointermove', (e) => {
+        if (!dragging || roundRevealed) return;
+        offsetX = e.clientX - startX;
+        offsetY = e.clientY - startY;
+
+        // Clamp movement slightly so it feels tactile
+        const clampedX = Math.max(-130, Math.min(130, offsetX));
+        const clampedY = Math.max(-150, Math.min(60, offsetY));
+        const rot = clampedX * 0.1;
+
+        tileCoverEl.style.transform = `translate(${clampedX}px, ${clampedY}px) rotate(${rot}deg)`;
+        sound.playRub();
+
+        const dist = Math.hypot(clampedX, clampedY);
+        if (dist > 95 || clampedY < -90) {
+          revealFifthTile();
+        }
+      });
+
+      function endDrag() {
+        if (!dragging || roundRevealed) return;
+        dragging = false;
+        offsetX = 0;
+        offsetY = 0;
+        tileCoverEl.style.transform = 'translate(0px, 0px) rotate(0deg)';
+      }
+
+      peekWrapperEl.addEventListener('pointerup', endDrag);
+      peekWrapperEl.addEventListener('pointercancel', endDrag);
+
+      // --- Controls ---
+      soundBtn.addEventListener('click', () => sound.toggle());
+
+      topUpBtn.addEventListener('click', () => {
+        balance += 10000;
+        updateStatsUI();
+        if (resultBannerEl.textContent.includes('點數不足')) {
+          startNewRound();
+        }
+      });
+
+      revealNowBtn.addEventListener('click', () => {
+        if (!sound.enabled) sound.toggle(true);
+        revealFifthTile();
+      });
+
+      nextRoundBtn.addEventListener('click', () => {
+        if (!sound.enabled) sound.toggle(true);
+        startNewRound();
+      });
+
+      betButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          betButtons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentBet = parseInt(btn.dataset.bet, 10);
+        });
+      });
+
+      window.addEventListener('resize', resizeFx);
+
+      window.onload = () => {
+        resizeFx();
+        startNewRound();
+      };
+    })();
+  </script>
+</body>
+</html>
