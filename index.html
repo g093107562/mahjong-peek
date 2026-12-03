@@ -232,6 +232,82 @@
       border-radius: 999px;
     }
 
+    /* Registration Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 18, 12, 0.82);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(92vw, 390px);
+      background: linear-gradient(180deg, #104936 0%, #092c20 100%);
+      border: 2px solid var(--gold);
+      border-radius: 22px;
+      padding: 24px 22px;
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-card h2 {
+      font-size: 20px;
+      color: var(--gold-soft);
+      text-align: center;
+    }
+
+    .modal-card p.modal-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-group label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--gold-soft);
+    }
+
+    .field-group input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(246, 201, 89, 0.4);
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .field-group input:focus {
+      border-color: var(--gold);
+    }
+
+    .modal-error {
+      font-size: 12px;
+      color: #fca5a5;
+      min-height: 16px;
+      text-align: center;
+    }
+
     .payout-table {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -515,6 +591,23 @@
 <body>
   <canvas id="fxCanvas"></canvas>
 
+  <div id="loginModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <form id="loginForm" class="modal-card">
+      <h2 id="loginTitle">🀄 歡迎參加好運搓麻將</h2>
+      <p class="modal-sub">請先填寫您的暱稱與本名，系統將自動為您登記活動點數與累計積分排行。</p>
+      <div class="field-group">
+        <label for="regNickname">玩家暱稱 *</label>
+        <input id="regNickname" type="text" placeholder="例如：好運小王 / LINE 暱稱" maxlength="20" autocomplete="off" />
+      </div>
+      <div class="field-group">
+        <label for="regRealName">真實本名 *</label>
+        <input id="regRealName" type="text" placeholder="請輸入本名（對獎核對用）" maxlength="20" autocomplete="off" />
+      </div>
+      <div id="regError" class="modal-error"></div>
+      <button id="regSubmitBtn" type="submit" class="primary-btn" style="width:100%;">🎁 領取點數開始搓牌</button>
+    </form>
+  </div>
+
   <main class="app">
     <header class="topbar">
       <div class="brand">
@@ -544,10 +637,11 @@
           <button type="button" class="chip-btn" data-bet="1000">1,000</button>
         </div>
         <div class="player-row">
-          <label class="player-input-wrap" for="playerIdInput">
-            <span>玩家帳號：</span>
-            <input id="playerIdInput" class="player-input" type="text" value="訪客001" maxlength="20" />
-          </label>
+          <div class="player-input-wrap">
+            <span>玩家：</span>
+            <strong id="playerDisplay" style="color:#fde68a;">未登記</strong>
+            <button id="switchPlayerBtn" type="button" class="chip-btn" style="padding:2px 8px; font-size:11px;">切換</button>
+          </div>
           <span id="syncStatus" class="sync-badge">⚪ 本機展示模式</span>
         </div>
       </div>
@@ -600,7 +694,7 @@
   <script>
     (() => {
       // 將你部署好的 Google Apps Script 網址貼在下方引號內，即可啟用試算表後台連線
-      const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxX89uXKpwQ9qTLjT9ohD2_u-H-XeAJvrRoGhCgheo4fSlgYpjCjDIE9O44bgP_CyiL/exec';
+      const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbw2Xom7bo5fiR3VRI5P1yTBuMeBegQXHHw6bnCX9vJs_rSrJ16n3OfTzMHUv315iNsg/exec';
 
       const CONFIG = {
         initialBalance: 10000,
@@ -1036,8 +1130,17 @@
       // DOM elements
       const balanceText = document.getElementById('balanceText');
       const recordText = document.getElementById('recordText');
-      const playerIdInput = document.getElementById('playerIdInput');
+      const playerDisplayEl = document.getElementById('playerDisplay');
+      const switchPlayerBtn = document.getElementById('switchPlayerBtn');
+      const loginModal = document.getElementById('loginModal');
+      const loginForm = document.getElementById('loginForm');
+      const regNicknameInput = document.getElementById('regNickname');
+      const regRealNameInput = document.getElementById('regRealName');
+      const regErrorEl = document.getElementById('regError');
       const syncStatusEl = document.getElementById('syncStatus');
+
+      let playerNickname = '';
+      let playerRealName = '';
       const multEls = {
         '大三元對碰': document.getElementById('multDaSanYuan'),
         '清一色對對胡': document.getElementById('multQingDui'),
@@ -1204,7 +1307,9 @@
         updateStatsUI();
 
         logRoundToSheet({
-          playerId: (playerIdInput.value || '匿名玩家').trim(),
+          nickname: playerNickname || '匿名',
+          realName: playerRealName || '未填寫',
+          playerId: `${playerNickname} (${playerRealName})`,
           bet: currentBet,
           hand4: currentHand.map(tileLabel).join('、'),
           fifthTile: tileLabel(fifthTile),
@@ -1286,6 +1391,27 @@
       });
 
       window.addEventListener('resize', resizeFx);
+
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nick = regNicknameInput.value.trim();
+        const real = regRealNameInput.value.trim();
+        if (!nick || !real) {
+          regErrorEl.textContent = '請同時填寫「玩家暱稱」與「真實本名」才能開始！';
+          return;
+        }
+        regErrorEl.textContent = '';
+        playerNickname = nick;
+        playerRealName = real;
+        playerDisplayEl.textContent = `${nick}（${real}）`;
+        loginModal.classList.add('hidden');
+        if (!sound.enabled) sound.toggle(true);
+      });
+
+      switchPlayerBtn.addEventListener('click', () => {
+        regErrorEl.textContent = '';
+        loginModal.classList.remove('hidden');
+      });
 
       window.onload = async () => {
         resizeFx();
