@@ -693,8 +693,16 @@
 
   <script>
     (() => {
-      // 將你部署好的 Google Apps Script 網址貼在下方引號內，即可啟用試算表後台連線
-      const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyG_4TtSaItTyu4oKe5TkcUFObZObAWnhRJsllPdnt4NPZ4adIOS9SpbddAIh0Eb47o/exec';
+      // 依網址參數 ?dept=a 或 ?dept=b 自動對應不同部門的 Google 試算表後台
+      const DEPT_APIS = {
+        default: 'https://script.google.com/macros/s/AKfycbyG_4TtSaItTyu4oKe5TkcUFObZObAWnhRJsllPdnt4NPZ4adIOS9SpbddAIh0Eb47o/exec',
+        a: 'https://script.google.com/macros/s/AKfycbyG_4TtSaItTyu4oKe5TkcUFObZObAWnhRJsllPdnt4NPZ4adIOS9SpbddAIh0Eb47o/exec',
+        b: '' // 將 B 部門試算表部署後的 /exec 網址貼在單引號內
+      };
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const currentDept = (urlParams.get('dept') || 'default').toLowerCase();
+      const GAS_API_URL = (currentDept in DEPT_APIS) ? DEPT_APIS[currentDept] : DEPT_APIS.default;
 
       const CONFIG = {
         initialBalance: 10000,
@@ -1175,7 +1183,7 @@
               Object.assign(CONFIG.multipliers, data.config.multipliers);
             }
             refreshPayoutTableUI();
-            syncStatusEl.textContent = '🟢 已連線試算表後台';
+            syncStatusEl.textContent = currentDept === 'default' ? '🟢 已連線試算表後台' : `🟢 已連線試算表（${currentDept.toUpperCase()}）`;
           }
         } catch (err) {
           syncStatusEl.textContent = '🔴 後台連線失敗（改用本機）';
