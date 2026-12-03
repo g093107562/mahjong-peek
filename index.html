@@ -189,6 +189,49 @@
       border-color: var(--gold);
     }
 
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.14);
+      flex-wrap: wrap;
+    }
+
+    .player-input-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .player-input {
+      width: 112px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(246, 201, 89, 0.35);
+      background: rgba(0, 0, 0, 0.3);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .player-input:focus {
+      border-color: var(--gold);
+    }
+
+    .sync-badge {
+      font-size: 11px;
+      color: var(--text-muted);
+      background: rgba(0, 0, 0, 0.25);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
     .payout-table {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -500,16 +543,23 @@
           <button type="button" class="chip-btn" data-bet="500">500</button>
           <button type="button" class="chip-btn" data-bet="1000">1,000</button>
         </div>
+        <div class="player-row">
+          <label class="player-input-wrap" for="playerIdInput">
+            <span>玩家帳號：</span>
+            <input id="playerIdInput" class="player-input" type="text" value="訪客001" maxlength="20" />
+          </label>
+          <span id="syncStatus" class="sync-badge">⚪ 本機展示模式</span>
+        </div>
       </div>
 
       <div class="glass-card">
         <div class="wallet-label">五張胡牌倍數表</div>
         <div class="payout-table">
-          <div class="payout-item"><span>大三元對碰</span><strong>×10</strong></div>
-          <div class="payout-item"><span>清一色對對</span><strong>×8</strong></div>
-          <div class="payout-item"><span>清一色</span><strong>×5</strong></div>
-          <div class="payout-item"><span>碰碰胡</span><strong>×3</strong></div>
-          <div class="payout-item"><span>平胡（順+對）</span><strong>×2</strong></div>
+          <div class="payout-item"><span>大三元對碰</span><strong id="multDaSanYuan">×10</strong></div>
+          <div class="payout-item"><span>清一色對對</span><strong id="multQingDui">×8</strong></div>
+          <div class="payout-item"><span>清一色</span><strong id="multQing">×5</strong></div>
+          <div class="payout-item"><span>碰碰胡</span><strong id="multPeng">×3</strong></div>
+          <div class="payout-item"><span>平胡（順+對）</span><strong id="multPing">×2</strong></div>
           <div class="payout-item"><span>已胡 / 總局</span><strong id="recordText">0 / 0</strong></div>
         </div>
       </div>
@@ -549,6 +599,21 @@
 
   <script>
     (() => {
+      // 將你部署好的 Google Apps Script 網址貼在下方引號內，即可啟用試算表後台連線
+      const GAS_API_URL = '';
+
+      const CONFIG = {
+        initialBalance: 10000,
+        winRate: 0.45,
+        multipliers: {
+          '大三元對碰': 10,
+          '清一色對對胡': 8,
+          '清一色': 5,
+          '碰碰胡': 3,
+          '平胡': 2
+        }
+      };
+
       // --- Tile Definitions ---
       const SUIT_LABELS = { wan: '萬', tiao: '條', tong: '筒', zi: '字' };
       const CN_NUMS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
@@ -616,21 +681,16 @@
           const allZi = tiles.every((t) => t.suit === 'zi');
 
           let name = '平胡';
-          let mult = 2;
-
           if (allZi && isTriplet) {
             name = '大三元對碰';
-            mult = 10;
           } else if (allSameSuit && isTriplet && tiles[0].suit !== 'zi') {
             name = '清一色對對胡';
-            mult = 8;
           } else if (allSameSuit && tiles[0].suit !== 'zi') {
             name = '清一色';
-            mult = 5;
           } else if (isTriplet) {
             name = '碰碰胡';
-            mult = 3;
           }
+          const mult = CONFIG.multipliers[name] || 2;
 
           if (!best || mult > best.mult) {
             best = { name, mult };
@@ -976,6 +1036,63 @@
       // DOM elements
       const balanceText = document.getElementById('balanceText');
       const recordText = document.getElementById('recordText');
+      const playerIdInput = document.getElementById('playerIdInput');
+      const syncStatusEl = document.getElementById('syncStatus');
+      const multEls = {
+        '大三元對碰': document.getElementById('multDaSanYuan'),
+        '清一色對對胡': document.getElementById('multQingDui'),
+        '清一色': document.getElementById('multQing'),
+        '碰碰胡': document.getElementById('multPeng'),
+        '平胡': document.getElementById('multPing')
+      };
+
+      function refreshPayoutTableUI() {
+        Object.keys(multEls).forEach((key) => {
+          if (multEls[key] && CONFIG.multipliers[key]) {
+            multEls[key].textContent = `×${CONFIG.multipliers[key]}`;
+          }
+        });
+      }
+
+      async function loadBackendConfig() {
+        if (!GAS_API_URL) return;
+        syncStatusEl.textContent = '🟡 連線後台中...';
+        try {
+          const res = await fetch(`${GAS_API_URL}?action=getConfig`);
+          const data = await res.json();
+          if (data && data.ok && data.config) {
+            if (typeof data.config.initialBalance === 'number') {
+              CONFIG.initialBalance = data.config.initialBalance;
+              balance = CONFIG.initialBalance;
+            }
+            if (typeof data.config.winRate === 'number') {
+              CONFIG.winRate = data.config.winRate;
+            }
+            if (data.config.multipliers) {
+              Object.assign(CONFIG.multipliers, data.config.multipliers);
+            }
+            refreshPayoutTableUI();
+            syncStatusEl.textContent = '🟢 已連線試算表後台';
+          }
+        } catch (err) {
+          syncStatusEl.textContent = '🔴 後台連線失敗（改用本機）';
+        }
+      }
+
+      async function logRoundToSheet(payload) {
+        if (!GAS_API_URL) return;
+        try {
+          syncStatusEl.textContent = '🟡 同步紀錄中...';
+          await fetch(GAS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          syncStatusEl.textContent = '🟢 已寫入試算表';
+        } catch (err) {
+          syncStatusEl.textContent = '🔴 寫入失敗';
+        }
+      }
       const handTilesEl = document.getElementById('handTiles');
       const waitingBarEl = document.getElementById('waitingBar');
       const fifthTileFaceEl = document.getElementById('fifthTileFace');
@@ -996,7 +1113,7 @@
 
       function pickFifthTile(hand, waits) {
         // ~45% chance to draw a winning tile for an engaging demo experience
-        if (waits.length > 0 && Math.random() < 0.45) {
+        if (waits.length > 0 && Math.random() < CONFIG.winRate) {
           return waits[Math.floor(Math.random() * waits.length)].tile;
         }
         const waitIds = new Set(waits.map((w) => w.tile.id));
@@ -1052,6 +1169,7 @@
         revealNowBtn.disabled = false;
 
         updateStatsUI();
+
       }
 
       function revealFifthTile() {
@@ -1084,6 +1202,18 @@
         }
 
         updateStatsUI();
+
+        logRoundToSheet({
+          playerId: (playerIdInput.value || '匿名玩家').trim(),
+          bet: currentBet,
+          hand4: currentHand.map(tileLabel).join('、'),
+          fifthTile: tileLabel(fifthTile),
+          isWin: Boolean(winRes),
+          pattern: winRes ? winRes.name : '未胡',
+          multiplier: winRes ? winRes.mult : 0,
+          payout: winRes ? currentBet * winRes.mult : 0,
+          balanceAfter: balance
+        });
       }
 
       // --- Pointer Events for Tile Peeking ---
@@ -1130,7 +1260,7 @@
       soundBtn.addEventListener('click', () => sound.toggle());
 
       topUpBtn.addEventListener('click', () => {
-        balance += 10000;
+        balance += CONFIG.initialBalance;
         updateStatsUI();
         if (resultBannerEl.textContent.includes('點數不足')) {
           startNewRound();
@@ -1157,8 +1287,9 @@
 
       window.addEventListener('resize', resizeFx);
 
-      window.onload = () => {
+      window.onload = async () => {
         resizeFx();
+        await loadBackendConfig();
         startNewRound();
       };
     })();
