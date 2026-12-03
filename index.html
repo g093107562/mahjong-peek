@@ -596,8 +596,8 @@
       <h2 id="loginTitle">🀄 歡迎參加好運搓麻將</h2>
       <p class="modal-sub">請先填寫您的暱稱與本名，系統將自動為您登記活動點數與累計積分排行。</p>
       <div class="field-group">
-        <label for="regNickname">玩家暱稱 *</label>
-        <input id="regNickname" type="text" placeholder="例如：好運小王 / LINE 暱稱" maxlength="20" autocomplete="off" />
+        <label for="regNickname">遊戲暱稱 *</label>
+        <input id="regNickname" type="text" placeholder="例如：好運小王 / 遊戲暱稱" maxlength="20" autocomplete="off" />
       </div>
       <div class="field-group">
         <label for="regRealName">真實本名 *</label>
@@ -1397,7 +1397,7 @@
         const nick = regNicknameInput.value.trim();
         const real = regRealNameInput.value.trim();
         if (!nick || !real) {
-          regErrorEl.textContent = '請同時填寫「玩家暱稱」與「真實本名」才能開始！';
+          regErrorEl.textContent = '請同時填寫「遊戲暱稱」與「真實本名」才能開始！';
           return;
         }
         regErrorEl.textContent = '';
